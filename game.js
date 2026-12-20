@@ -17,8 +17,14 @@ function circle(x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill
 function label(x,z,h,t,col='#173c51'){let [a,b]=p(x,z,h);g.font='bold '+Math.max(11,S*.28)+'px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#f6ffff';g.strokeText(t,a,b);g.fillStyle=col;g.fillText(t,a,b)}
 function person(x,z,col,t,doc=false){let [a,b]=p(x,z),bob=Math.sin(t*8)*S*.025;g.fillStyle='#15394b33';g.beginPath();g.ellipse(a,b,S*.24,S*.1,0,0,7);g.fill();box(x-.12,z-.1,.10,.18,.19,'#46617a','#46617a','#354b60',.02);box(x+.02,z-.1,.10,.18,.19,'#46617a','#46617a','#354b60',.02);box(x-.16,z-.11,.32,.23,.42,col,col,col,.16);circle(a,b-S*.5+bob,S*.15,'#edbb91');circle(a,b-S*.59+bob,S*.14,doc?'#ffffff':'#694a3b');if(doc){g.fillStyle='#e65d64';g.fillRect(a-S*.04,b-S*.61,S*.08,S*.08)}}
 function ring(x,z,col){let [a,b]=p(x,z,.03);g.strokeStyle=col;g.lineWidth=3;g.beginPath();g.ellipse(a,b,S*.42,S*.2,0,0,7);g.stroke()}
-function room(i){let r=services[i],x=r.x,z=r.z;tile(x,z,2.6,2.6,'#a9c2c8');tile(x+.08,z+.08,2.44,2.44,'#edf5f2');box(x,z,2.6,.12,1.15,'#8dc6cf');box(x,z,.12,2.6,1.15,'#9bd5dc');box(x+.3,z+.35,.65,.5,.5,'#c7a781','#b48c67','#997455');box(x+1.2,z+.4,.95,1.4,.4,'#eaf9ff');box(x+1.2,z+.4,.95,.4,.52,'#75c6db');box(x+.35,z+.35,.35,.3,.85,'#527c95');if(s.care)box(x+.3,z+.35,.5,.35,1.05,'#6be3cf');label(x+1.3,z+2.5,.1,r.name);ring(x+1.3,z+2.6,'#48bd9d')}
+function room(i){let r=services[i],x=r.x,z=r.z;tile(x,z,2.6,2.6,'#a9c2c8');tile(x+.08,z+.08,2.44,2.44,'#edf5f2');box(x,z,2.6,.12,1.15,'#8dc6cf');box(x,z,.12,2.6,1.15,'#9bd5dc');box(x+.3,z+.35,.65,.5,.5,'#c7a781','#b48c67','#997455');box(x+1.2,z+.4,.95,1.4,.4,'#eaf9ff');box(x+1.2,z+.4,.95,.4,.52,'#75c6db');box(x+.35,z+.35,.35,.3,.85,'#527c95');if(s.care){box(x+.3,z+.35,.5,.35,1.05,'#6be3cf');box(x+1.25,z+.48,.8,.25,.62,'#57c6c1');} for(let k=0;k<Math.min(3,s.ready);k++)box(x+.3,z+.85,.28,.25,.48+k*.13,'#ffe2a1','#e9b65e','#c89145',.32+k*.13);label(x+1.3,z+2.5,.1,r.name);ring(x+1.3,z+2.6,'#48bd9d')}
 function draw(t){camera();g.fillStyle='#91c9d1';g.fillRect(0,0,W,H);tile(-2,-2,20,17,'#7dbb93');tile(0,0,16,13,'#c3d6d4');for(let x=0;x<16;x++)for(let z=0;z<13;z++)tile(x+.015,z+.015,.97,.97,(x+z)%2?'#e1eae7':'#d6e3e3');
+// Exterior ambulance lane and entrance
+tile(15.8,0,2.1,14,'#536a79');
+for(let z=.4;z<13.5;z+=1.2)tile(16.78,z,.10,.55,'#f9e9ae');
+box(15.95,9.3,1.05,1.9,.75,'#ffffff','#e5f1f2','#a8c9d1');
+box(16.03,9.5,.9,.8,1.15,'#f8ffff','#d5e8ec','#9bb9c6',.75);
+box(16.03,9.55,.9,.12,1.28,'#ed5c60','#d44b53','#bc4149',1.15);
 for(let i=0;i<9;i++){if(i<s.rooms)room(i);else{let r=services[i];tile(r.x,r.z,2.6,2.6,'#abc8bc');label(r.x+1.3,r.z+1.3,.1,'🔒')}}
 box(.4,7.5,1.4,.8,.65,'#65b9de');box(.55,7.6,.45,.5,.95,'#f3d09a');for(let k=0;k<5;k++)box(.48,7.55,.38,.38,.82+k*.17,'#ffe4a0','#e8b76a','#b98548',.65+k*.17);label(stock.x,stock.z,1.9,'Stock');ring(stock.x,stock.z,'#168aca');
 box(12.2,8.5,1.5,.7,.7,'#e6bb76');for(let k=0;k<Math.min(8,Math.ceil(s.coins/25));k++)box(12.45+(k%2)*.34,8.65,.28,.23,.82+Math.floor(k/2)*.10,'#b7e889','#6cbd65','#41965b',.72+Math.floor(k/2)*.10);label(cash.x,cash.z,1.3,'Caisse');ring(cash.x,cash.z,'#e2a632');
@@ -54,7 +60,51 @@ for(let i=s.patients.length-1;i>=0;i--){let a=s.patients[i],pos=roomPos(a.room);
 else if(a.phase===1){if(s.ready>0){a.age+=dt;if(a.age>Math.max(1,3-s.care*.4)){s.ready--;s.served++;s.coins+=services[a.room].rate;effect('Soigné !',pos.x,pos.z);a.phase=2}}}
 else{let d=dist(a,exit);if(d<.3)s.patients.splice(i,1);else{a.x+=(exit.x-a.x)/d*dt*2;a.z+=(exit.z-a.z)/d*dt*2}}}
 updateWorkers(dt);
-for(let e of effects)e.age+=dt;effects=effects.filter(e=>e.age<1.2)}
+while(s.mission<missions.length){let m=missions[s.mission];if(s[m[1]]<m[2])break;s.money+=m[3];s.mission++;msg='Mission terminée ! +'+m[3]+' effects=effects.filter(e=>e.age<1.2)}
+function buy(cost,fn){if(s.money<cost){msg='Pas assez de pièces.';return}s.money-=cost;fn();save();ui()}
+function ui(){$('money').textContent='💰 '+Math.floor(s.money)+' $';$('level').textContent='Hôpital '+s.rooms+' · '+s.served+' soins · Sac '+s.carry+'/'+s.capacity+' · Caisse '+s.coins+' $';let m=missions[s.mission];$('mission').textContent=m?'🎯 '+m[0]+' '+Math.min(s[m[1]],m[2])+'/'+m[2]:'🏆 20 missions terminées';$('bar').style.width=m?Math.min(100,s[m[1]]/m[2]*100)+'%':'100%';$('message').textContent=msg;let a=$('shop');a.innerHTML='';
+function button(t,cost,fn){let b=document.createElement('button');b.textContent=t;b.disabled=s.money<cost;b.onclick=()=>buy(cost,fn);a.appendChild(b)}
+if(s.mission<missions.length&&s[missions[s.mission][1]]>=missions[s.mission][2]){let m=missions[s.mission];button('🎁 Réclamer '+m[3]+' $',0,()=>{s.money+=m[3];s.mission++;msg='Mission terminée !';beep(900)})}
+if(s.rooms<9){let r=services[s.rooms];button('🏗 '+r.name+' '+r.cost+' $',r.cost,()=>{s.rooms++;msg=r.name+' ouvert !';effect('Débloqué !')})}
+if(s.speed<4){let n=costs.speed(s.speed);button('Vitesse '+n+' $',n,()=>s.speed++)}
+if(s.capacity<5){let n=costs.capacity(s.capacity);button('Sac '+n+' $',n,()=>s.capacity++)}
+if(s.care<4){let n=costs.care(s.care);button('Soins '+n+' $',n,()=>s.care++)}
+let n=costs.staff(s.staff);button('Recruter '+n+' $',n,()=>s.staff++);
+}
+const pad=$('pad'),knob=$('knob');
+function joystick(e){let r=pad.getBoundingClientRect(),a=(e.clientX-r.left-r.width/2)/(r.width*.36),b=(e.clientY-r.top-r.height/2)/(r.height*.36),len=Math.max(1,Math.hypot(a,b));a/=len;b/=len;knob.style.transform='translate('+a*29+'px,'+b*29+'px)';joy={x:(a+b)*.707,z:(b-a)*.707};target=null}
+pad.onpointerdown=e=>{stick=e.pointerId;pad.setPointerCapture(stick);joystick(e)};pad.onpointermove=e=>{if(e.pointerId===stick)joystick(e)};function release(){stick=null;joy={x:0,z:0};knob.style.transform=''}pad.onpointerup=release;pad.onpointercancel=release;
+c.onpointerdown=e=>{let a=(e.clientX-ox)/S,b=(e.clientY-oy)/(S*.48),x=(a+b)/2,z=(b-a)/2;if(!blocked(x,z))target={x,z}};
+$('plus').onclick=()=>{zoom=clamp(zoom+.15,.7,1.8);resize()};$('minus').onclick=()=>{zoom=clamp(zoom-.15,.7,1.8);resize()};
+$('sound').onclick=()=>{sound=!sound;$('sound').textContent=sound?'🔊':'🔇';beep()};
+$('reset').onclick=()=>{if(confirm('Effacer la partie ?')){s=initial();workers=[];target=null;msg='Nouvelle partie';save();ui()}};
+$('mock').onclick=()=>{if(confirm('Simulation publicitaire : aucune vraie publicité. Recevoir 50 pièces ?')){let r=AdManager.reward('coins');s.money+=r.coins;msg='Récompense simulée +50 $';save();ui()}};
+$('menu').onclick=()=>{$('shop').classList.toggle('open')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+function loop(now){let dt=Math.min(.05,(now-prev)/1000);prev=now;tick(dt);saveT+=dt;uiT+=dt;if(saveT>2){saveT=0;save()}if(uiT>.35){uiT=0;ui()}draw(now/1000);requestAnimationFrame(loop)}ui();requestAnimationFrame(loop);
+;effect('+'+m[3]+' effects=effects.filter(e=>e.age<1.2)}
+function buy(cost,fn){if(s.money<cost){msg='Pas assez de pièces.';return}s.money-=cost;fn();save();ui()}
+function ui(){$('money').textContent='💰 '+Math.floor(s.money)+' $';$('level').textContent='Hôpital '+s.rooms+' · '+s.served+' soins · Sac '+s.carry+'/'+s.capacity+' · Caisse '+s.coins+' $';let m=missions[s.mission];$('mission').textContent=m?'🎯 '+m[0]+' '+Math.min(s[m[1]],m[2])+'/'+m[2]:'🏆 20 missions terminées';$('bar').style.width=m?Math.min(100,s[m[1]]/m[2]*100)+'%':'100%';$('message').textContent=msg;let a=$('shop');a.innerHTML='';
+function button(t,cost,fn){let b=document.createElement('button');b.textContent=t;b.disabled=s.money<cost;b.onclick=()=>buy(cost,fn);a.appendChild(b)}
+if(s.mission<missions.length&&s[missions[s.mission][1]]>=missions[s.mission][2]){let m=missions[s.mission];button('🎁 Réclamer '+m[3]+' $',0,()=>{s.money+=m[3];s.mission++;msg='Mission terminée !';beep(900)})}
+if(s.rooms<9){let r=services[s.rooms];button('🏗 '+r.name+' '+r.cost+' $',r.cost,()=>{s.rooms++;msg=r.name+' ouvert !';effect('Débloqué !')})}
+if(s.speed<4){let n=costs.speed(s.speed);button('Vitesse '+n+' $',n,()=>s.speed++)}
+if(s.capacity<5){let n=costs.capacity(s.capacity);button('Sac '+n+' $',n,()=>s.capacity++)}
+if(s.care<4){let n=costs.care(s.care);button('Soins '+n+' $',n,()=>s.care++)}
+let n=costs.staff(s.staff);button('Recruter '+n+' $',n,()=>s.staff++);
+}
+const pad=$('pad'),knob=$('knob');
+function joystick(e){let r=pad.getBoundingClientRect(),a=(e.clientX-r.left-r.width/2)/(r.width*.36),b=(e.clientY-r.top-r.height/2)/(r.height*.36),len=Math.max(1,Math.hypot(a,b));a/=len;b/=len;knob.style.transform='translate('+a*29+'px,'+b*29+'px)';joy={x:(a+b)*.707,z:(b-a)*.707};target=null}
+pad.onpointerdown=e=>{stick=e.pointerId;pad.setPointerCapture(stick);joystick(e)};pad.onpointermove=e=>{if(e.pointerId===stick)joystick(e)};function release(){stick=null;joy={x:0,z:0};knob.style.transform=''}pad.onpointerup=release;pad.onpointercancel=release;
+c.onpointerdown=e=>{let a=(e.clientX-ox)/S,b=(e.clientY-oy)/(S*.48),x=(a+b)/2,z=(b-a)/2;if(!blocked(x,z))target={x,z}};
+$('plus').onclick=()=>{zoom=clamp(zoom+.15,.7,1.8);resize()};$('minus').onclick=()=>{zoom=clamp(zoom-.15,.7,1.8);resize()};
+$('sound').onclick=()=>{sound=!sound;$('sound').textContent=sound?'🔊':'🔇';beep()};
+$('reset').onclick=()=>{if(confirm('Effacer la partie ?')){s=initial();workers=[];target=null;msg='Nouvelle partie';save();ui()}};
+$('mock').onclick=()=>{if(confirm('Simulation publicitaire : aucune vraie publicité. Recevoir 50 pièces ?')){let r=AdManager.reward('coins');s.money+=r.coins;msg='Récompense simulée +50 $';save();ui()}};
+$('menu').onclick=()=>{$('shop').classList.toggle('open')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+function loop(now){let dt=Math.min(.05,(now-prev)/1000);prev=now;tick(dt);saveT+=dt;uiT+=dt;if(saveT>2){saveT=0;save()}if(uiT>.35){uiT=0;ui()}draw(now/1000);requestAnimationFrame(loop)}ui();requestAnimationFrame(loop);
+);} for(let e of effects)e.age+=dt;effects=effects.filter(e=>e.age<1.2)}
 function buy(cost,fn){if(s.money<cost){msg='Pas assez de pièces.';return}s.money-=cost;fn();save();ui()}
 function ui(){$('money').textContent='💰 '+Math.floor(s.money)+' $';$('level').textContent='Hôpital '+s.rooms+' · '+s.served+' soins · Sac '+s.carry+'/'+s.capacity+' · Caisse '+s.coins+' $';let m=missions[s.mission];$('mission').textContent=m?'🎯 '+m[0]+' '+Math.min(s[m[1]],m[2])+'/'+m[2]:'🏆 20 missions terminées';$('bar').style.width=m?Math.min(100,s[m[1]]/m[2]*100)+'%':'100%';$('message').textContent=msg;let a=$('shop');a.innerHTML='';
 function button(t,cost,fn){let b=document.createElement('button');b.textContent=t;b.disabled=s.money<cost;b.onclick=()=>buy(cost,fn);a.appendChild(b)}
