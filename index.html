@@ -1,38 +1,49 @@
-<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Healthcare Empire</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#172b3b;color:white;font:16px system-ui;overflow:hidden}canvas{display:block;width:100vw;height:100dvh;touch-action:none}header,footer{position:absolute;left:12px;right:12px;pointer-events:none}header{top:12px;display:flex;justify-content:space-between;align-items:start}footer{bottom:12px;background:#102b3de8;border:1px solid #587b8c;border-radius:16px;padding:12px}button{pointer-events:auto;border:0;border-radius:12px;background:#41d6a0;color:#102b3d;font-weight:800;padding:12px;font-size:15px}small{color:#b4d8e6}#cash{background:#102b3de8;padding:10px;border-radius:12px}#msg{margin:5px 0 10px}#actions{display:flex;gap:8px;flex-wrap:wrap}</style>
-<canvas id="world"></canvas><header><div id="cash"></div><button id="reset">↻</button></header><footer><small id="level"></small><div id="msg"></div><div id="actions"></div></footer>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Healthcare Empire</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#80c8d6;color:#173548;font:600 15px system-ui;overflow:hidden}canvas{width:100vw;height:100dvh;display:block;touch-action:none}header,footer{position:absolute;left:10px;right:10px;pointer-events:none}header{top:max(10px,env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:start}footer{bottom:max(10px,env(safe-area-inset-bottom));background:#f4fcffed;border:2px solid #fff;border-radius:20px;padding:12px;box-shadow:0 4px 15px #153d5355}button{pointer-events:auto;border:0;border-radius:12px;padding:12px;background:#1eac87;color:white;font:700 14px system-ui;box-shadow:0 3px 0 #147e67;cursor:pointer}button:disabled{opacity:.5}#stats,#mission{background:#fffef0ed;border-radius:14px;padding:9px 13px;box-shadow:0 3px 10px #17354833}#mission{margin:0 0 8px;display:inline-block}#actions{display:flex;gap:8px;flex-wrap:wrap}#actions button{flex:1;min-width:100px}#msg{font-size:13px;margin:6px 0;color:#315b69}#level{font-size:12px}#reset{background:#466b80}#hint{position:absolute;top:75px;left:10px;font-size:12px;background:#fff9;padding:5px;border-radius:8px;pointer-events:none}
+</style></head><body><canvas id="world"></canvas><header><div id="stats"></div><button id="reset">↻</button></header><div id="hint">Glisse pour déplacer · pince pour zoomer</div><footer><div id="mission"></div><div id="msg"></div><div id="actions"></div></footer>
 <script>
-const c=document.querySelector('canvas'),g=c.getContext('2d');let W,H,S,ox,oy;const key='healthcare-v1';
-const initial=()=>({money:100,served:0,level:1,stock:0,carry:0,stage:0,staff:0,rooms:1,x:4,y:5,target:null,patients:[],clock:0,earned:0});
-let s=initial();try{Object.assign(s,JSON.parse(localStorage.getItem(key)||'{}'))}catch(e){}
-const stations=[{x:1,y:3,name:'Fournitures'},{x:5,y:2,name:'Consultation'},{x:7,y:5,name:'Caisse'}];
-let message='Va chercher les fournitures pour ouvrir la consultation.',last=performance.now(),saveT=0;
-function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch(e){}}
-function resize(){W=innerWidth;H=innerHeight;let d=Math.min(devicePixelRatio||1,2);c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);S=Math.min(W/11,H/17);ox=W/2;oy=H*.25;}
+const c=document.querySelector('canvas'),g=c.getContext('2d'),key='healthcare-empire-v2';
+const services=[['Consultation',0,1.2,1.2,'#78c9c1'],['Pharmacie',120,4.2,1.2,'#81ce9a'],['Radiologie',220,7.2,1.2,'#86b7eb'],['Urgences',350,1.2,4.2,'#ef958c'],['Laboratoire',500,4.2,4.2,'#b7a4e8'],['Chirurgie',750,7.2,4.2,'#86c7d8'],['Hospitalisation',1000,1.2,7.2,'#e4bb83'],['Réanimation',1400,4.2,7.2,'#90a9e3'],['Centre spécialisé',2000,7.2,7.2,'#d7a4d5']];
+const fresh=()=>({money:100,served:0,rooms:1,staff:0,upgrade:0,mission:0,claimed:0,patients:[],spawn:0,last:Date.now(),total:0});
+let s=fresh();try{Object.assign(s,JSON.parse(localStorage.getItem(key)||'{}'))}catch(e){}
+let W,H,S,ox,oy,zoom=1,panX=0,panY=0,last=performance.now(),saveT=0,uiT=0,notice='Les patients arrivent automatiquement.',selected=-1,particles=[];
+const missions=[['Soigner 5 patients',5,'served',60],['Recruter un soignant',1,'staff',80],['Ouvrir la pharmacie',2,'rooms',100],['Soigner 15 patients',15,'served',150],['Ouvrir la radiologie',3,'rooms',200],['Améliorer les soins',1,'upgrade',150],['Soigner 30 patients',30,'served',250]];
+function save(){s.last=Date.now();try{localStorage.setItem(key,JSON.stringify(s))}catch(e){}}
+let away=Math.min(3600,Math.max(0,(Date.now()-s.last)/1000));if(s.staff&&away>60){let gain=Math.floor(away*s.staff*.35);s.money+=gain;notice='Revenus hors ligne : +'+gain+' $';}
+function resize(){W=innerWidth;H=innerHeight;let d=Math.min(devicePixelRatio||1,2);c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);S=Math.min(W/15,H/20)*zoom;ox=W*.5+panX;oy=H*.25+panY}
 addEventListener('resize',resize);resize();
 function p(x,y,z=0){return [ox+(x-y)*S,oy+(x+y)*S*.48-z*S]}
-function poly(pts,color){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(...v):g.moveTo(...v));g.closePath();g.fillStyle=color;g.fill()}
+function poly(a,col){g.beginPath();a.forEach((v,i)=>i?g.lineTo(...v):g.moveTo(...v));g.closePath();g.fillStyle=col;g.fill()}
 function tile(x,y,w,h,col,z=0){poly([p(x,y,z),p(x+w,y,z),p(x+w,y+h,z),p(x,y+h,z)],col)}
-function box(x,y,w,h,z,col,side='#9cb6c1',front='#bfd4dc'){poly([p(x,y+h),p(x+w,y+h),p(x+w,y+h,z),p(x,y+h,z)],front);poly([p(x+w,y),p(x+w,y+h),p(x+w,y+h,z),p(x+w,y,z)],side);tile(x,y,w,h,col,z)}
-function label(x,y,t,col='#fff'){g.font='bold '+Math.max(10,S*.32)+'px system-ui';g.textAlign='center';g.fillStyle='#15394b';g.fillText(t,x+1,y+1);g.fillStyle=col;g.fillText(t,x,y)}
-function person(x,y,shirt){let [a,b]=p(x,y);g.fillStyle='#15394b44';g.beginPath();g.ellipse(a,b,S*.27,S*.12,0,0,7);g.fill();g.fillStyle=shirt;g.fillRect(a-S*.15,b-S*.47,S*.3,S*.4);g.fillStyle='#f0bd91';g.beginPath();g.arc(a,b-S*.59,S*.16,0,7);g.fill();g.fillStyle='#483b36';g.beginPath();g.arc(a,b-S*.67,S*.15,Math.PI,2*Math.PI);g.fill()}
-function draw(){g.clearRect(0,0,W,H);let grad=g.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#83c8d8');grad.addColorStop(1,'#34566b');g.fillStyle=grad;g.fillRect(0,0,W,H);
-tile(-1,-1,11,9,'#73a88a');tile(0,0,9,7,'#e1e9e9');for(let i=0;i<9;i++)for(let j=0;j<7;j++)tile(i+.02,j+.02,.96,.96,(i+j)%2?'#e4ecec':'#d6e3e5');
-tile(0,0,9,.14,'#5e9ba8');tile(0,0,.14,7,'#5e9ba8');
-box(.3,.35,2.1,1.05,.55,'#8dc6c7');box(.45,.45,.7,.6,.95,'#e4b575','#ab784d','#c99560');
-box(4.3,.35,2.1,1.05,.55,'#79bfc7');box(4.5,.55,1.5,.65,.68,'#f8faf6');box(4.6,.6,.4,.5,.75,'#7ec6e0');
-if(s.level>=2){box(6.7,.3,1.8,1.5,.65,'#8fc9d3');label(...p(7.5,1,1),'Radio')}
-box(6.6,4.3,1.5,.65,.7,'#76b6c4');box(6.8,4.4,.4,.3,.85,'#f4f8fa');
-for(let i=0;i<stations.length;i++){let t=stations[i];let a=p(t.x,t.y,.05);let active=(s.stage===0?0:s.stage===1?1:2)===i; if(active){g.strokeStyle='#20dba1';g.lineWidth=3;g.beginPath();g.ellipse(a[0],a[1],S*.45,S*.22,0,0,7);g.stroke()}label(...p(t.x,t.y,1.15),t.name)}
-if(s.staff)person(5.8,2.4,'#397ac3');for(let i=0;i<s.patients.length;i++)person(5.2+i*.45,3.2,'#d58b54');person(s.x,s.y,'#26a7cf');if(s.carry){let [a,b]=p(s.x,s.y,.85);g.fillStyle='#efb658';g.fillRect(a-S*.15,b-S*.15,S*.3,S*.3)}
+function box(x,y,w,h,z,top,front='#b9d1da',side='#88aab9',base=0){poly([p(x,y+h,base),p(x+w,y+h,base),p(x+w,y+h,z),p(x,y+h,z)],front);poly([p(x+w,y,base),p(x+w,y+h,base),p(x+w,y+h,z),p(x+w,y,z)],side);tile(x,y,w,h,top,z)}
+function circle(x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function txt(x,y,t,col='#18384b',size=.27){g.font='bold '+Math.max(10,S*size)+'px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#ffffffdd';g.strokeText(t,x,y);g.fillStyle=col;g.fillText(t,x,y)}
+function human(x,y,shirt,phase,doctor=false){let [a,b]=p(x,y),bob=Math.sin(phase*7)*S*.035;g.fillStyle='#28465b33';g.beginPath();g.ellipse(a,b,S*.22,S*.09,0,0,7);g.fill();box(x-.1,y-.08,.2,.16,.35,shirt,shirt,shirt,.1);circle(a,b-S*.47+bob,S*.15,'#eab38c');circle(a,b-S*.56+bob,S*.14,doctor?'#f7ffff':'#594137');}
+function room(i){let [name,cost,x,y,col]=services[i];tile(x,y,2.5,2.5,'#b5cbd0');tile(x+.08,y+.08,2.34,2.34,'#f1f5ee');box(x,y,2.5,.12,1.05,col);box(x,y,.12,2.5,1.05,col);box(x+.28,y+.3,.7,.5,.5,'#d4e6ec');box(x+1.15,y+.35,.9,1.25,.42,'#e8f7ff','#9cbcc9','#83a9b8');box(x+1.18,y+.4,.85,.35,.55,col);box(x+.3,y+1.4,.65,.55,.42,'#c7a781','#b68d69','#9e7858');let [a,b]=p(x+1.25,y+2.35,.15);txt(a,b,name,'#174457',.25);if(selected===i){g.strokeStyle='#19b98d';g.lineWidth=3;g.beginPath();let q=p(x,y),r=p(x+2.5,y),t=p(x+2.5,y+2.5),u=p(x,y+2.5);g.moveTo(...q);g.lineTo(...r);g.lineTo(...t);g.lineTo(...u);g.closePath();g.stroke()}}
+function tree(x,y){box(x,y,.12,.12,.55,'#987754','#987754','#765638');let [a,b]=p(x,y,.75);circle(a,b,S*.35,'#399a69');circle(a-S*.12,b-S*.12,S*.24,'#65bb78')}
+function draw(now){g.clearRect(0,0,W,H);g.fillStyle='#91cdd8';g.fillRect(0,0,W,H);tile(-2,-2,15,15,'#6eb991');tile(0,0,11,11,'#e1e9e5');for(let x=0;x<11;x++)for(let y=0;y<11;y++)tile(x+.015,y+.015,.97,.97,(x+y)%2?'#e1e9e5':'#d6e2e2');tile(0,10,11,1,'#93a9b2');for(let i=0;i<9;i++){if(i<s.rooms)room(i);else{let [,,x,y]=services[i];tile(x,y,2.5,2.5,'#a9c7bc');let [a,b]=p(x+1.25,y+1.25);txt(a,b,'🔒','#48675c',.4)}}
+for(let i=0;i<s.patients.length;i++){let t=s.patients[i],v=Math.min(1,t.age/2),x=5.5+(t.room%3)*3,y=2.7+Math.floor(t.room/3)*3;human(5+(x-5)*v,10+(y-10)*v,['#e28759','#8c82cb','#e3b15b'][i%3],now/1000+i)}
+for(let i=0;i<s.rooms;i++){let [,,x,y]=services[i];human(x+.65,y+1.1,'#39a9cf',now/1000+i,true)}
+for(let t of particles){let [a,b]=p(t.x,t.y,1.2+t.age*.6);txt(a,b,'+'+t.value+' $','#15985e',.38)}}
+function tick(dt){s.spawn+=dt;if(s.spawn>2.8){s.spawn=0;if(s.patients.length<12)s.patients.push({age:0,room:Math.floor(Math.random()*s.rooms)})}for(let t of s.patients)t.age+=dt;
+for(let i=s.patients.length-1;i>=0;i--){let t=s.patients[i],duration=Math.max(2,7-s.upgrade*1.1-s.staff*.7);if(t.age>=duration){let val=20+t.room*8+s.upgrade*5;s.money+=val;s.served++;s.total+=val;particles.push({x:services[t.room][2]+1,y:services[t.room][3]+1,value:val,age:0});s.patients.splice(i,1)}}
+for(let t of particles)t.age+=dt;particles=particles.filter(t=>t.age<1.3);
 }
-function ui(){document.querySelector('#cash').textContent='💰 '+s.money+' $';document.querySelector('#level').textContent='Niveau '+s.level+' · Patients soignés : '+s.served+' · Stock : '+s.stock;document.querySelector('#msg').textContent=message;let a=document.querySelector('#actions');a.innerHTML='';function btn(t,fn){let b=document.createElement('button');b.textContent=t;b.onclick=fn;a.appendChild(b)}
-btn('Action',act);if(s.served>=3&&s.level===1)btn('Ouvrir radiologie · 100 $',()=>{if(s.money>=100){s.money-=100;s.level=2;message='Radiologie ouverte !';save();ui()}else{message='Fonds insuffisants.';ui()}});
-if(s.served>=2&&!s.staff)btn('Recruter · 80 $',()=>{if(s.money>=80){s.money-=80;s.staff=1;message='Un soignant aide désormais aux consultations.';save();ui()}else{message='Fonds insuffisants.';ui()}})}
-function act(){let i=s.stage===0?0:s.stage===1?1:2,t=stations[i];s.target={x:t.x,y:t.y};message='Déplacement : '+t.name;ui()}
-function interact(){let i=s.stage===0?0:s.stage===1?1:2,t=stations[i];if(Math.hypot(s.x-t.x,s.y-t.y)>.25)return;if(i===0){s.carry=1;s.stock++;s.stage=1;message='Fournitures récupérées. Va en consultation.'}else if(i===1){s.carry=0;s.stock=Math.max(0,s.stock-1);s.stage=2;message='Patient soigné ! Passe à la caisse.'}else{s.money+=35;s.served++;s.stage=0;message='35 $ encaissés. Prochain patient !'}save();ui()}
-function loop(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(s.target){let dx=s.target.x-s.x,dy=s.target.y-s.y,d=Math.hypot(dx,dy),v=2.8*dt;if(d<=v){s.x=s.target.x;s.y=s.target.y;s.target=null;interact()}else{s.x+=dx/d*v;s.y+=dy/d*v}}s.clock+=dt;if(s.clock>8){s.clock=0;if(s.patients.length<3)s.patients.push(1);if(s.staff&&s.stock>0&&s.stage===0){s.stock--;s.money+=25;s.served++;s.patients.shift();ui()}}saveT+=dt;if(saveT>2){saveT=0;save()}draw();requestAnimationFrame(loop)}
-c.addEventListener('pointerdown',e=>{let a=(e.clientX-ox)/S,b=(e.clientY-oy)/(S*.48),x=(a+b)/2,y=(b-a)/2;if(x>=0&&x<=9&&y>=0&&y<=7){s.target={x,y};message='Déplacement libre';ui()}});
-document.querySelector('#reset').onclick=()=>{if(confirm('Recommencer la partie ?')){s=initial();message='Nouvelle partie.';save();ui()}};
+function ui(){let m=missions[s.mission%missions.length],v=s[m[2]];document.querySelector('#stats').innerHTML='💰 '+Math.floor(s.money)+' $<div id="level">🏥 '+s.rooms+' service(s) · '+s.served+' patients</div>';document.querySelector('#mission').textContent='🎯 '+m[0]+' · '+Math.min(v,m[1])+'/'+m[1];document.querySelector('#msg').textContent=notice;let a=document.querySelector('#actions');a.innerHTML='';
+function btn(label,cost,fn){let b=document.createElement('button');b.textContent=label;b.disabled=s.money<cost;b.onclick=()=>{if(s.money<cost)return;s.money-=cost;fn();save();ui()};a.appendChild(b)}
+if(v>=m[1])btn('🎁 Réclamer +'+m[3]+' $',0,()=>{s.money+=m[3];s.mission++;notice='Récompense reçue !'});
+if(s.rooms<services.length){let n=services[s.rooms];btn('Construire '+n[0]+' · '+n[1]+' $',n[1],()=>{selected=s.rooms;s.rooms++;notice=n[0]+' ouvert !'})}
+btn('Recruter · '+(80+s.staff*60)+' $',80+s.staff*60,()=>{s.staff++;notice='Soignant recruté : soins accélérés.'});
+if(s.upgrade<5)btn('Améliorer · '+(60+s.upgrade*45)+' $',60+s.upgrade*45,()=>{s.upgrade++;notice='Soins plus rapides et revenus augmentés.'});
+}
+let pointers=new Map(),pinch=0,moved=false;
+c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);moved=false;if(pointers.size===2){let a=[...pointers.values()];pinch=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);moved=true}});
+c.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;let old=pointers.get(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);if(pointers.size===2){let a=[...pointers.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);if(pinch>0)zoom=Math.max(.65,Math.min(2.5,zoom*d/pinch));pinch=d;moved=true;resize()}else{let dx=e.clientX-old[0],dy=e.clientY-old[1];if(Math.abs(dx)+Math.abs(dy)>1)moved=true;panX+=dx;panY+=dy;resize()}});
+c.addEventListener('pointerup',e=>{if(!moved&&pointers.size===1){let a=(e.clientX-ox)/S,b=(e.clientY-oy)/(S*.48),x=(a+b)/2,y=(b-a)/2;for(let i=0;i<9;i++){let [n,,rx,ry]=services[i];if(x>=rx&&x<=rx+2.5&&y>=ry&&y<=ry+2.5){selected=i;notice=i<s.rooms?n+' · service actif':n+' · à construire';ui()}}}pointers.delete(e.pointerId)});
+c.addEventListener('pointercancel',e=>pointers.delete(e.pointerId));
+document.querySelector('#reset').onclick=()=>{if(confirm('Effacer la partie et recommencer ?')){s=fresh();selected=-1;panX=panY=0;zoom=1;resize();notice='Nouvelle partie';save();ui()}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+function loop(now){let dt=Math.min(.1,(now-last)/1000);last=now;tick(dt);saveT+=dt;uiT+=dt;if(saveT>2){saveT=0;save()}if(uiT>.5){uiT=0;ui()}draw(now);requestAnimationFrame(loop)}
 ui();requestAnimationFrame(loop);
-</script></html>
+</script></body></html>
