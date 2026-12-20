@@ -24,10 +24,10 @@ box(.4,7.5,1.4,.8,.65,'#65b9de');box(.55,7.6,.45,.5,.95,'#f3d09a');for(let k=0;k
 box(12.2,8.5,1.5,.7,.7,'#e6bb76');for(let k=0;k<Math.min(8,Math.ceil(s.coins/25));k++)box(12.45+(k%2)*.34,8.65,.28,.23,.82+Math.floor(k/2)*.10,'#b7e889','#6cbd65','#41965b',.72+Math.floor(k/2)*.10);label(cash.x,cash.z,1.3,'Caisse');ring(cash.x,cash.z,'#e2a632');
 for(let i=0;i<s.rooms;i++){let r=services[i];person(r.x+.7,r.z+1.3,'#4ba9ce',t+i,true)}
 for(let a of s.patients)person(a.x,a.z,'#e88d65',t+a.id);
-for(let k=0;k<s.staff;k++){let a=t*.55+k*1.7;let x=1.5+(Math.sin(a)+1)*.65,z=8.5+(Math.cos(a)+1)*.45;person(x,z,'#56bb94',t+k,true);box(x+.12,z,.23,.23,.61,'#ffe2a1','#e9b65e','#c89145',.43);}
+for(let w of workers){person(w.x,w.z,'#56bb94',t,true);if(w.carry)box(w.x+.12,w.z,.23,.23,.61,'#ffe2a1','#e9b65e','#c89145',.43);}
 ring(s.x,s.z,'#f4b83d');person(s.x,s.z,'#268cc5',t,true);if(s.carry)for(let k=0;k<s.carry;k++)box(s.x+.10,s.z,.30,.30,.62+k*.16,'#ffe2a1','#e9b65e','#c89145',.45+k*.16);
 for(let e of effects){let [a,b]=p(e.x,e.z,1.3+e.age*.5);g.font='bold 17px system-ui';g.textAlign='center';g.fillStyle='#167d4f';g.fillText(e.text,a,b)}
-let m=missions[s.mission];if(m){let dest=s.carry?roomPos(0):stock;if(m[1]==='served'&&s.carry===0&&s.ready)dest=cash;let [a,b]=p(dest.x,dest.z,1.4);label(dest.x,dest.z,1.4,'▼','#c27810')}}
+let m=missions[s.mission];if(m){let dest=s.carry?roomPos(0):stock;if(s.coins>0)dest=cash;let [a,b]=p(dest.x,dest.z,1.4);label(dest.x,dest.z,1.4,'▼','#c27810')}}
 function beep(freq=650){if(!sound)return;try{audio??=new AudioContext();let o=audio.createOscillator(),v=audio.createGain();o.frequency.value=freq;v.gain.setValueAtTime(.05,audio.currentTime);v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.12);o.connect(v);v.connect(audio.destination);o.start();o.stop(audio.currentTime+.12)}catch{}}
 function effect(text,x=s.x,z=s.z){effects.push({text,x,z,age:0});beep()}
 function blocked(x,z){if(x<.25||x>15.7||z<.25||z>12.7)return true;for(let i=0;i<s.rooms;i++){let r=services[i];if(x>r.x-.12&&x<r.x+2.72&&z>r.z-.12&&z<r.z+2.4)return true}return false}
@@ -36,13 +36,24 @@ function interact(dt){if(dist(s,stock)<.65&&s.carry<s.capacity){s.stock=(s.stock
 for(let i=0;i<s.rooms;i++){let r=services[i],pos=roomPos(i);if(dist(s,pos)<.75&&s.carry>0){s.delivered+=s.carry;s.ready+=s.carry;s.carry=0;effect('Livré !');msg='Les soins sont prêts.'}}
 if(dist(s,cash)<.8&&s.coins>0){let n=s.coins;s.money+=n;s.coins=0;effect('+'+n+' $');msg='Argent encaissé !'}}
 let patientId=Date.now();
+let workers=[];
+function updateWorkers(dt){
+ while(workers.length<s.staff)workers.push({x:stock.x,z:stock.z,phase:0,carry:0,wait:0});
+ for(let w of workers){
+  let dest=w.phase===0?stock:w.phase===1?roomPos(0):cash;
+  let d=dist(w,dest);
+  if(d>.32){let v=Math.min(d,dt*1.7);w.x+=(dest.x-w.x)/d*v;w.z+=(dest.z-w.z)/d*v;}
+  else if(w.phase===0){w.wait+=dt;if(w.wait>.6){w.carry=1;w.phase=1;w.wait=0;}}
+  else if(w.phase===1){w.carry=0;s.ready=Math.min(20,s.ready+1);w.phase=0;}
+ }
+}
 function tick(dt){clock+=dt;spawn+=dt;if(spawn>3){spawn=0;if(s.patients.length<Math.min(12,3+s.rooms)){let i=Math.floor(Math.random()*s.rooms);s.patients.push({id:++patientId,room:i,x:exit.x,z:exit.z,age:0,phase:0})}}
 let dx=joy.x,dz=joy.z;if(Math.hypot(dx,dz)<.05&&target){let d=dist(s,target);if(d<.15)target=null;else{dx=(target.x-s.x)/d;dz=(target.z-s.z)/d}}
 let v=(2.7+s.speed*.45)*dt;if(dx||dz)move(dx*v,dz*v);interact(dt);
 for(let i=s.patients.length-1;i>=0;i--){let a=s.patients[i],pos=roomPos(a.room);if(a.phase===0){let d=dist(a,pos);if(d>.12){a.x+=(pos.x-a.x)/d*dt*1.6;a.z+=(pos.z-a.z)/d*dt*1.6}else a.phase=1}
 else if(a.phase===1){if(s.ready>0){a.age+=dt;if(a.age>Math.max(1,3-s.care*.4)){s.ready--;s.served++;s.coins+=services[a.room].rate;effect('Soigné !',pos.x,pos.z);a.phase=2}}}
 else{let d=dist(a,exit);if(d<.3)s.patients.splice(i,1);else{a.x+=(exit.x-a.x)/d*dt*2;a.z+=(exit.z-a.z)/d*dt*2}}}
-if(s.staff){s.staffClock=(s.staffClock||0)+dt;if(s.staffClock>5){s.staffClock=0;s.ready=Math.min(20,s.ready+s.staff);}}
+updateWorkers(dt);
 for(let e of effects)e.age+=dt;effects=effects.filter(e=>e.age<1.2)}
 function buy(cost,fn){if(s.money<cost){msg='Pas assez de pièces.';return}s.money-=cost;fn();save();ui()}
 function ui(){$('money').textContent='💰 '+Math.floor(s.money)+' $';$('level').textContent='Hôpital '+s.rooms+' · '+s.served+' soins · Sac '+s.carry+'/'+s.capacity+' · Caisse '+s.coins+' $';let m=missions[s.mission];$('mission').textContent=m?'🎯 '+m[0]+' '+Math.min(s[m[1]],m[2])+'/'+m[2]:'🏆 20 missions terminées';$('bar').style.width=m?Math.min(100,s[m[1]]/m[2]*100)+'%':'100%';$('message').textContent=msg;let a=$('shop');a.innerHTML='';
@@ -60,7 +71,7 @@ pad.onpointerdown=e=>{stick=e.pointerId;pad.setPointerCapture(stick);joystick(e)
 c.onpointerdown=e=>{let a=(e.clientX-ox)/S,b=(e.clientY-oy)/(S*.48),x=(a+b)/2,z=(b-a)/2;if(!blocked(x,z))target={x,z}};
 $('plus').onclick=()=>{zoom=clamp(zoom+.15,.7,1.8);resize()};$('minus').onclick=()=>{zoom=clamp(zoom-.15,.7,1.8);resize()};
 $('sound').onclick=()=>{sound=!sound;$('sound').textContent=sound?'🔊':'🔇';beep()};
-$('reset').onclick=()=>{if(confirm('Effacer la partie ?')){s=initial();target=null;msg='Nouvelle partie';save();ui()}};
+$('reset').onclick=()=>{if(confirm('Effacer la partie ?')){s=initial();workers=[];target=null;msg='Nouvelle partie';save();ui()}};
 $('mock').onclick=()=>{if(confirm('Simulation publicitaire : aucune vraie publicité. Recevoir 50 pièces ?')){let r=AdManager.reward('coins');s.money+=r.coins;msg='Récompense simulée +50 $';save();ui()}};
 $('menu').onclick=()=>{$('shop').classList.toggle('open')};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
