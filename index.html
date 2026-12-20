@@ -1,0 +1,38 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Healthcare Empire</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#172b3b;color:white;font:16px system-ui;overflow:hidden}canvas{display:block;width:100vw;height:100dvh;touch-action:none}header,footer{position:absolute;left:12px;right:12px;pointer-events:none}header{top:12px;display:flex;justify-content:space-between;align-items:start}footer{bottom:12px;background:#102b3de8;border:1px solid #587b8c;border-radius:16px;padding:12px}button{pointer-events:auto;border:0;border-radius:12px;background:#41d6a0;color:#102b3d;font-weight:800;padding:12px;font-size:15px}small{color:#b4d8e6}#cash{background:#102b3de8;padding:10px;border-radius:12px}#msg{margin:5px 0 10px}#actions{display:flex;gap:8px;flex-wrap:wrap}</style>
+<canvas id="world"></canvas><header><div id="cash"></div><button id="reset">↻</button></header><footer><small id="level"></small><div id="msg"></div><div id="actions"></div></footer>
+<script>
+const c=document.querySelector('canvas'),g=c.getContext('2d');let W,H,S,ox,oy;const key='healthcare-v1';
+const initial=()=>({money:100,served:0,level:1,stock:0,carry:0,stage:0,staff:0,rooms:1,x:4,y:5,target:null,patients:[],clock:0,earned:0});
+let s=initial();try{Object.assign(s,JSON.parse(localStorage.getItem(key)||'{}'))}catch(e){}
+const stations=[{x:1,y:3,name:'Fournitures'},{x:5,y:2,name:'Consultation'},{x:7,y:5,name:'Caisse'}];
+let message='Va chercher les fournitures pour ouvrir la consultation.',last=performance.now(),saveT=0;
+function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch(e){}}
+function resize(){W=innerWidth;H=innerHeight;let d=Math.min(devicePixelRatio||1,2);c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);S=Math.min(W/11,H/17);ox=W/2;oy=H*.25;}
+addEventListener('resize',resize);resize();
+function p(x,y,z=0){return [ox+(x-y)*S,oy+(x+y)*S*.48-z*S]}
+function poly(pts,color){g.beginPath();pts.forEach((v,i)=>i?g.lineTo(...v):g.moveTo(...v));g.closePath();g.fillStyle=color;g.fill()}
+function tile(x,y,w,h,col,z=0){poly([p(x,y,z),p(x+w,y,z),p(x+w,y+h,z),p(x,y+h,z)],col)}
+function box(x,y,w,h,z,col,side='#9cb6c1',front='#bfd4dc'){poly([p(x,y+h),p(x+w,y+h),p(x+w,y+h,z),p(x,y+h,z)],front);poly([p(x+w,y),p(x+w,y+h),p(x+w,y+h,z),p(x+w,y,z)],side);tile(x,y,w,h,col,z)}
+function label(x,y,t,col='#fff'){g.font='bold '+Math.max(10,S*.32)+'px system-ui';g.textAlign='center';g.fillStyle='#15394b';g.fillText(t,x+1,y+1);g.fillStyle=col;g.fillText(t,x,y)}
+function person(x,y,shirt){let [a,b]=p(x,y);g.fillStyle='#15394b44';g.beginPath();g.ellipse(a,b,S*.27,S*.12,0,0,7);g.fill();g.fillStyle=shirt;g.fillRect(a-S*.15,b-S*.47,S*.3,S*.4);g.fillStyle='#f0bd91';g.beginPath();g.arc(a,b-S*.59,S*.16,0,7);g.fill();g.fillStyle='#483b36';g.beginPath();g.arc(a,b-S*.67,S*.15,Math.PI,2*Math.PI);g.fill()}
+function draw(){g.clearRect(0,0,W,H);let grad=g.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#83c8d8');grad.addColorStop(1,'#34566b');g.fillStyle=grad;g.fillRect(0,0,W,H);
+tile(-1,-1,11,9,'#73a88a');tile(0,0,9,7,'#e1e9e9');for(let i=0;i<9;i++)for(let j=0;j<7;j++)tile(i+.02,j+.02,.96,.96,(i+j)%2?'#e4ecec':'#d6e3e5');
+tile(0,0,9,.14,'#5e9ba8');tile(0,0,.14,7,'#5e9ba8');
+box(.3,.35,2.1,1.05,.55,'#8dc6c7');box(.45,.45,.7,.6,.95,'#e4b575','#ab784d','#c99560');
+box(4.3,.35,2.1,1.05,.55,'#79bfc7');box(4.5,.55,1.5,.65,.68,'#f8faf6');box(4.6,.6,.4,.5,.75,'#7ec6e0');
+if(s.level>=2){box(6.7,.3,1.8,1.5,.65,'#8fc9d3');label(...p(7.5,1,1),'Radio')}
+box(6.6,4.3,1.5,.65,.7,'#76b6c4');box(6.8,4.4,.4,.3,.85,'#f4f8fa');
+for(let i=0;i<stations.length;i++){let t=stations[i];let a=p(t.x,t.y,.05);let active=(s.stage===0?0:s.stage===1?1:2)===i; if(active){g.strokeStyle='#20dba1';g.lineWidth=3;g.beginPath();g.ellipse(a[0],a[1],S*.45,S*.22,0,0,7);g.stroke()}label(...p(t.x,t.y,1.15),t.name)}
+if(s.staff)person(5.8,2.4,'#397ac3');for(let i=0;i<s.patients.length;i++)person(5.2+i*.45,3.2,'#d58b54');person(s.x,s.y,'#26a7cf');if(s.carry){let [a,b]=p(s.x,s.y,.85);g.fillStyle='#efb658';g.fillRect(a-S*.15,b-S*.15,S*.3,S*.3)}
+}
+function ui(){document.querySelector('#cash').textContent='💰 '+s.money+' $';document.querySelector('#level').textContent='Niveau '+s.level+' · Patients soignés : '+s.served+' · Stock : '+s.stock;document.querySelector('#msg').textContent=message;let a=document.querySelector('#actions');a.innerHTML='';function btn(t,fn){let b=document.createElement('button');b.textContent=t;b.onclick=fn;a.appendChild(b)}
+btn('Action',act);if(s.served>=3&&s.level===1)btn('Ouvrir radiologie · 100 $',()=>{if(s.money>=100){s.money-=100;s.level=2;message='Radiologie ouverte !';save();ui()}else{message='Fonds insuffisants.';ui()}});
+if(s.served>=2&&!s.staff)btn('Recruter · 80 $',()=>{if(s.money>=80){s.money-=80;s.staff=1;message='Un soignant aide désormais aux consultations.';save();ui()}else{message='Fonds insuffisants.';ui()}})}
+function act(){let i=s.stage===0?0:s.stage===1?1:2,t=stations[i];s.target={x:t.x,y:t.y};message='Déplacement : '+t.name;ui()}
+function interact(){let i=s.stage===0?0:s.stage===1?1:2,t=stations[i];if(Math.hypot(s.x-t.x,s.y-t.y)>.25)return;if(i===0){s.carry=1;s.stock++;s.stage=1;message='Fournitures récupérées. Va en consultation.'}else if(i===1){s.carry=0;s.stock=Math.max(0,s.stock-1);s.stage=2;message='Patient soigné ! Passe à la caisse.'}else{s.money+=35;s.served++;s.stage=0;message='35 $ encaissés. Prochain patient !'}save();ui()}
+function loop(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(s.target){let dx=s.target.x-s.x,dy=s.target.y-s.y,d=Math.hypot(dx,dy),v=2.8*dt;if(d<=v){s.x=s.target.x;s.y=s.target.y;s.target=null;interact()}else{s.x+=dx/d*v;s.y+=dy/d*v}}s.clock+=dt;if(s.clock>8){s.clock=0;if(s.patients.length<3)s.patients.push(1);if(s.staff&&s.stock>0&&s.stage===0){s.stock--;s.money+=25;s.served++;s.patients.shift();ui()}}saveT+=dt;if(saveT>2){saveT=0;save()}draw();requestAnimationFrame(loop)}
+c.addEventListener('pointerdown',e=>{let a=(e.clientX-ox)/S,b=(e.clientY-oy)/(S*.48),x=(a+b)/2,y=(b-a)/2;if(x>=0&&x<=9&&y>=0&&y<=7){s.target={x,y};message='Déplacement libre';ui()}});
+document.querySelector('#reset').onclick=()=>{if(confirm('Recommencer la partie ?')){s=initial();message='Nouvelle partie.';save();ui()}};
+ui();requestAnimationFrame(loop);
+</script></html>
