@@ -38,6 +38,19 @@ function beep(freq=650){if(!sound)return;try{audio??=new AudioContext();let o=au
 function effect(text,x=s.x,z=s.z){effects.push({text,x,z,age:0});beep()}
 function blocked(x,z){if(x<.25||x>15.7||z<.25||z>12.7)return true;for(let i=0;i<s.rooms;i++){let r=services[i];if(x>r.x-.12&&x<r.x+2.72&&z>r.z-.12&&z<r.z+2.4)return true}return false}
 function move(dx,dz){let x=s.x+dx,z=s.z+dz;if(!blocked(x,s.z))s.x=x;if(!blocked(s.x,z))s.z=z}
+// Grid route for tap-to-move; recomputed only when the target changes.
+let route=[],routeTarget=null;
+function waypoint(a,b){
+ if(routeTarget!==b){routeTarget=b;route=[];let step=.35,N=46,M=37;
+ let ix=x=>Math.round(x/step),iz=z=>Math.round(z/step);
+ let start=[ix(a.x),iz(a.z)],goal=[ix(b.x),iz(b.z)],queue=[start],seen=new Map([[start.join(','),null]]),found=null;
+ for(let i=0;i<queue.length;i++){let [x,z]=queue[i];if(x===goal[0]&&z===goal[1]){found=[x,z];break;}
+ for(let [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let u=x+dx,v=z+dz,k=u+','+v;if(u<0||v<0||u>=N||v>=M||seen.has(k)||blocked(u*step,v*step))continue;seen.set(k,[x,z]);queue.push([u,v]);}}
+ if(found){while(found&&found.join(',')!==start.join(',')){route.unshift({x:found[0]*step,z:found[1]*step});found=seen.get(found.join(','));}route.push(b);}
+ }
+ while(route.length&&dist(a,route[0])<.12)route.shift();
+ return route[0]||null;
+}
 function interact(dt){if(dist(s,stock)<.65&&s.carry<s.capacity){s.stock=(s.stock||0)+dt;if(s.stock>.5){s.carry=s.capacity;s.stock=0;effect('Stock +'+s.carry);msg='Apporte les fournitures à la consultation.'}}else s.stock=0;
 for(let i=0;i<s.rooms;i++){let r=services[i],pos=roomPos(i);if(dist(s,pos)<.75&&s.carry>0){s.delivered+=s.carry;s.ready+=s.carry;s.carry=0;effect('Livré !');msg='Les soins sont prêts.'}}
 if(dist(s,cash)<.8&&s.coins>0){let n=s.coins;s.money+=n;s.coins=0;effect('+'+n+' $');msg='Argent encaissé !'}}
@@ -54,7 +67,7 @@ function updateWorkers(dt){
  }
 }
 function tick(dt){clock+=dt;spawn+=dt;if(spawn>3){spawn=0;if(s.patients.length<Math.min(12,3+s.rooms)){let i=Math.floor(Math.random()*s.rooms);s.patients.push({id:++patientId,room:i,x:exit.x,z:exit.z,age:0,phase:0})}}
-let dx=joy.x,dz=joy.z;if(Math.hypot(dx,dz)<.05&&target){let d=dist(s,target);if(d<.15)target=null;else{dx=(target.x-s.x)/d;dz=(target.z-s.z)/d}}
+let dx=joy.x,dz=joy.z;if(Math.hypot(dx,dz)<.05&&target){let next=waypoint(s,target);if(!next){target=null;}else{let d=dist(s,next);if(d<.08){if(dist(s,target)<.2)target=null;}else{dx=(next.x-s.x)/d;dz=(next.z-s.z)/d}}}
 let v=(2.7+s.speed*.45)*dt;if(dx||dz)move(dx*v,dz*v);interact(dt);
 for(let i=s.patients.length-1;i>=0;i--){let a=s.patients[i],pos=roomPos(a.room);if(a.phase===0){let d=dist(a,pos);if(d>.12){a.x+=(pos.x-a.x)/d*dt*1.6;a.z+=(pos.z-a.z)/d*dt*1.6}else a.phase=1}
 else if(a.phase===1){if(s.ready>0){a.age+=dt;if(a.age>Math.max(1,3-s.care*.4)){s.ready--;s.served++;s.coins+=services[a.room].rate;effect('Soigné !',pos.x,pos.z);a.phase=2}}}
